@@ -46,7 +46,7 @@ function Registration() {
       setLoading(true);
 
       const response = await fetch(
-        "http://localhost:5000/api/customers/register",
+        "https://tableloyal-backend-gawf.onrender.com/api/customers/register",
         {
           method: "POST",
           headers: {

@@ -5,7 +5,7 @@ import {
   Trash2, X, Percent, Ticket, Pencil, Search, RefreshCw
 } from "lucide-react";
 
-const API = "http://localhost:5000/api/offers";
+const API = "https://tableloyal-backend-gawf.onrender.com/api/offers";
 
 const emptyForm = {
   title: "",

@@ -25,7 +25,7 @@ import Customers from "./pages/Customers";
 import QRCodePage from "./pages/QRCodePage";
 import Offers from "./pages/Offers";
 
-const API_URL = "http://localhost:5000/api/customers";
+const API_URL = "https://tableloyal-backend-gawf.onrender.com/api/customers";
 
 function Sidebar({ currentPath }) {
   const [mobileOpen, setMobileOpen] = useState(false);

@@ -25,7 +25,7 @@ export default function Customers() {
       setLoading(true);
       setError("");
 
-      const response = await fetch("http://localhost:5000/api/customers");
+      const response = await fetch("https://tableloyal-backend-gawf.onrender.com/api/customers");
 
       if (!response.ok) throw new Error("Unable to fetch customers.");
 
@@ -50,7 +50,7 @@ export default function Customers() {
       setMessage("");
 
       const response = await fetch(
-        `http://localhost:5000/api/customers/${customer._id}/check-in`,
+        https://tableloyal-backend-gawf.onrender.com/api/customers/${customer._id}/check-in`,
         { method: "POST" }
       );
 
