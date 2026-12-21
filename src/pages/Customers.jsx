@@ -49,8 +49,8 @@ export default function Customers() {
       setCheckingIn(customer._id);
       setMessage("");
 
-      const response = await fetch(
-        https://tableloyal-backend-gawf.onrender.com/api/customers/${customer._id}/check-in`,
+     const response = await fetch(
+  `https://tableloyal-backend-gawf.onrender.com/api/customers/${customer._id}/check-in`,
         { method: "POST" }
       );
 
