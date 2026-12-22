@@ -24,6 +24,7 @@ import Registration from "./pages/Registration";
 import Customers from "./pages/Customers";
 import QRCodePage from "./pages/QRCodePage";
 import Offers from "./pages/Offers";
+import Automation from "./pages/Automation";
 
 const API_URL = "https://tableloyal-backend-gawf.onrender.com/api/customers";
 
@@ -35,6 +36,7 @@ function Sidebar({ currentPath }) {
     { label: "Customers", path: "/customers", icon: Users },
     { label: "QR Registration", path: "/qr-code", icon: QrCode },
     { label: "Offers & Coupons", path: "/offers", icon: Gift },
+    { label: "Automation Center", path: "/automation", icon: RefreshCw },
   ];
 
   const sidebarContent = (
@@ -477,10 +479,11 @@ export default function App() {
         {path === "/customers" && <Customers />}
         {path === "/qr-code" && <QRCodePage />}
         {path === "/offers" && <Offers />}
+        {path === "/automation" && <Automation />}
         {path === "/" && <Dashboard />}
-        {!["/", "/customers", "/qr-code", "/offers"].includes(path) && (
-          <Dashboard />
-        )}
+        {!["/", "/customers", "/qr-code", "/offers", "/automation"].includes(path) && (
+  <Dashboard />
+)}
       </main>
     </>
   );

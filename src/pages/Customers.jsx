@@ -71,8 +71,8 @@ export default function Customers() {
       }
 
       setMessage(
-        data.reward
-          ? `${customer.name}: Visit recorded! A new reward has been generated.`
+        data.generatedReward
+          ? `${customer.name}: Visit recorded! New reward generated: ${data.generatedReward.code}`
           : `${customer.name}: Visit recorded successfully!`
       );
 
@@ -99,7 +99,7 @@ export default function Customers() {
         throw new Error(data.message || "Unable to fetch rewards.");
       }
 
-      setRewards(Array.isArray(data) ? data : data.rewards || []);
+      setRewards(data.rewards || []);
     } catch (err) {
       setRewardsError(err.message || "Unable to load rewards.");
     } finally {
