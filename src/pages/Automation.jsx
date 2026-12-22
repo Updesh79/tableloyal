@@ -1,27 +1,22 @@
 
 import { useEffect, useState } from "react";
 import {
-  RefreshCw,
-  Play,
-  Cake,
-  Heart,
-  UserRoundX,
-  Gift,
-  Ticket,
-  Clock,
-  CheckCircle,
-  AlertCircle,
+  RefreshCw, Play, Cake, Heart, UserRoundX, Gift,
+  Ticket, Clock, CheckCircle, AlertCircle, Search,
+  ShieldCheck, X
 } from "lucide-react";
 
-const API_URL =
-  "https://tableloyal-backend-gawf.onrender.com/api/automations";
+const API_URL = "https://tableloyal-backend-gawf.onrender.com/api/automations";
 
 export default function Automation() {
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
+  const [redeeming, setRedeeming] = useState(false);
+  const [code, setCode] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [redeemedCoupon, setRedeemedCoupon] = useState(null);
 
   const fetchOffers = async () => {
     try {
@@ -55,10 +50,7 @@ export default function Automation() {
       });
 
       const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Automation failed.");
-      }
+      if (!response.ok) throw new Error(data.message || "Automation failed.");
 
       setMessage(data.message);
       await fetchOffers();
@@ -66,6 +58,43 @@ export default function Automation() {
       setError(err.message);
     } finally {
       setRunning(false);
+    }
+  };
+
+  const redeemCoupon = async (e) => {
+    e.preventDefault();
+
+    if (!code.trim()) {
+      setError("Please enter a coupon code.");
+      return;
+    }
+
+    try {
+      setRedeeming(true);
+      setError("");
+      setMessage("");
+      setRedeemedCoupon(null);
+
+      const response = await fetch(`${API_URL}/redeem`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: code.trim().toUpperCase() }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || "Coupon redemption failed.");
+      }
+
+      setRedeemedCoupon(data.coupon);
+      setMessage(data.message);
+      setCode("");
+      await fetchOffers();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setRedeeming(false);
     }
   };
 
@@ -97,8 +126,7 @@ export default function Automation() {
   ];
 
   const activeCount = offers.filter(
-    (offer) => offer.status === "Active" &&
-    new Date(offer.expiry) >= new Date()
+    (offer) => offer.status === "Active" && new Date(offer.expiry) >= new Date()
   ).length;
 
   const redeemedCount = offers.filter(
@@ -106,20 +134,12 @@ export default function Automation() {
   ).length;
 
   const expiredCount = offers.filter(
-    (offer) =>
-      offer.status === "Expired" ||
-      new Date(offer.expiry) < new Date()
+    (offer) => offer.status === "Expired" || new Date(offer.expiry) < new Date()
   ).length;
 
-  const getStatusStyle = (status, expiry) => {
-    if (status === "Redeemed") {
-      return "bg-blue-100 text-blue-700";
-    }
-
-    if (status === "Expired" || new Date(expiry) < new Date()) {
-      return "bg-red-100 text-red-700";
-    }
-
+  const getStatusStyle = (status) => {
+    if (status === "Redeemed") return "bg-blue-100 text-blue-700";
+    if (status === "Expired") return "bg-red-100 text-red-700";
     return "bg-green-100 text-green-700";
   };
 
@@ -145,8 +165,7 @@ export default function Automation() {
               onClick={fetchOffers}
               className="flex items-center gap-2 rounded-xl border border-[#E5D7C7] bg-white px-4 py-3 text-sm font-semibold text-[#38251B]"
             >
-              <RefreshCw size={16} />
-              Refresh
+              <RefreshCw size={16} /> Refresh
             </button>
 
             <button
@@ -162,18 +181,107 @@ export default function Automation() {
 
         {message && (
           <div className="mb-5 flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-800">
-            <CheckCircle size={18} />
-            {message}
+            <CheckCircle size={18} /> {message}
           </div>
         )}
 
         {error && (
           <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-            <AlertCircle size={18} />
-            {error}
+            <AlertCircle size={18} /> {error}
           </div>
         )}
 
+        {/* Coupon Redemption */}
+        <div className="mb-8 grid gap-5 lg:grid-cols-2">
+          <div className="rounded-2xl bg-white p-6 shadow-sm">
+            <div className="mb-5 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#F7E8DF] text-[#B85C38]">
+                <ShieldCheck size={24} />
+              </div>
+              <div>
+                <h2 className="text-lg font-bold text-[#241812]">
+                  Redeem Customer Coupon
+                </h2>
+                <p className="text-sm text-[#806D60]">
+                  Validate and redeem a generated coupon.
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={redeemCoupon}>
+              <label className="mb-2 block text-sm font-semibold text-[#38251B]">
+                Enter Coupon Code
+              </label>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. BDAY-AB12CD34"
+                  className="min-w-0 flex-1 rounded-xl border border-[#E5D7C7] bg-[#FFFCF8] px-4 py-3 text-sm font-bold uppercase outline-none focus:border-[#B85C38]"
+                />
+
+                <button
+                  type="submit"
+                  disabled={redeeming}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-[#B85C38] px-5 py-3 text-sm font-bold text-white hover:bg-[#98482C] disabled:opacity-60"
+                >
+                  <Search size={17} />
+                  {redeeming ? "Checking..." : "Redeem"}
+                </button>
+              </div>
+            </form>
+
+            <p className="mt-4 text-xs text-[#806D60]">
+              Each valid coupon can only be redeemed once.
+            </p>
+          </div>
+
+          <div className="flex min-h-48 items-center rounded-2xl bg-[#241812] p-6 text-white shadow-sm">
+            {redeemedCoupon ? (
+              <div className="w-full">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-green-300">
+                    <CheckCircle size={19} /> Redemption Successful
+                  </span>
+                  <button onClick={() => setRedeemedCoupon(null)}>
+                    <X size={18} />
+                  </button>
+                </div>
+                <h3 className="text-xl font-bold">
+                  {redeemedCoupon.customer?.name || "Customer"}
+                </h3>
+                <p className="mt-1 text-sm text-white/60">
+                  {redeemedCoupon.customer?.phone || "—"}
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/15 pt-4">
+                  <div>
+                    <p className="text-xs text-white/60">Coupon</p>
+                    <p className="font-bold">{redeemedCoupon.code}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-white/60">Discount</p>
+                    <p className="text-xl font-bold text-green-300">
+                      {redeemedCoupon.type === "Fixed Amount"
+                        ? `₹${redeemedCoupon.discount}`
+                        : `${redeemedCoupon.discount}%`}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <Gift size={32} className="mb-4 text-[#E9A080]" />
+                <h3 className="text-xl font-bold">Coupon Verification</h3>
+                <p className="mt-2 max-w-sm text-sm leading-6 text-white/65">
+                  Enter a customer's coupon code to verify its validity and record redemption.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Statistics */}
         <div className="mb-8 grid gap-5 sm:grid-cols-3">
           {[
             { label: "Active Coupons", value: activeCount, icon: Ticket },
@@ -181,7 +289,6 @@ export default function Automation() {
             { label: "Expired Coupons", value: expiredCount, icon: Clock },
           ].map((item) => {
             const Icon = item.icon;
-
             return (
               <div key={item.label} className="rounded-2xl bg-white p-5 shadow-sm">
                 <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-[#F7E8DF] text-[#B85C38]">
@@ -196,6 +303,7 @@ export default function Automation() {
           })}
         </div>
 
+        {/* Campaigns */}
         <h2 className="mb-4 text-xl font-bold text-[#241812]">
           Automated Campaigns
         </h2>
@@ -203,21 +311,15 @@ export default function Automation() {
         <div className="mb-8 grid gap-5 lg:grid-cols-3">
           {campaigns.map((campaign) => {
             const Icon = campaign.icon;
-
             return (
               <div key={campaign.type} className="rounded-2xl bg-white p-5 shadow-sm">
                 <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${campaign.color}`}>
                   <Icon size={23} />
                 </div>
-
-                <h3 className="font-bold text-[#241812]">
-                  {campaign.name}
-                </h3>
-
+                <h3 className="font-bold text-[#241812]">{campaign.name}</h3>
                 <p className="mt-2 min-h-10 text-sm text-[#806D60]">
                   {campaign.description}
                 </p>
-
                 <div className="mt-4 flex items-center justify-between border-t border-[#F0E7DC] pt-4">
                   <span className="text-xs font-semibold text-[#806D60]">
                     Default reward
@@ -231,6 +333,7 @@ export default function Automation() {
           })}
         </div>
 
+        {/* Coupons Table */}
         <div className="overflow-hidden rounded-2xl bg-white shadow-sm">
           <div className="border-b border-[#F0E7DC] p-5">
             <h2 className="text-lg font-bold text-[#241812]">
@@ -268,12 +371,11 @@ export default function Automation() {
                     <th className="px-5 py-4">Status</th>
                   </tr>
                 </thead>
-
                 <tbody className="divide-y divide-[#F0E7DC]">
                   {offers.map((offer) => {
                     const expired =
-                      new Date(offer.expiry) < new Date();
-
+                      new Date(offer.expiry) < new Date() &&
+                      offer.status !== "Redeemed";
                     const status = expired ? "Expired" : offer.status;
 
                     return (
@@ -286,29 +388,24 @@ export default function Automation() {
                             {offer.customer?.phone || "—"}
                           </p>
                         </td>
-
                         <td className="px-5 py-4 text-sm text-[#38251B]">
                           {offer.automationType}
                         </td>
-
                         <td className="px-5 py-4">
                           <span className="rounded-lg bg-[#F7E8DF] px-3 py-2 text-xs font-bold text-[#B85C38]">
                             {offer.code}
                           </span>
                         </td>
-
                         <td className="px-5 py-4 text-sm font-semibold text-[#38251B]">
                           {offer.type === "Fixed Amount"
                             ? `₹${offer.discount}`
                             : `${offer.discount}%`}
                         </td>
-
                         <td className="px-5 py-4 text-sm text-[#806D60]">
                           {new Date(offer.expiry).toLocaleDateString("en-IN")}
                         </td>
-
                         <td className="px-5 py-4">
-                          <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(status, offer.expiry)}`}>
+                          <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(status)}`}>
                             {status}
                           </span>
                         </td>

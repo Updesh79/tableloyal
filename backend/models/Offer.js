@@ -33,6 +33,10 @@ const offerSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    redeemedAt: {
+  type: Date,
+  default: null,
+},
   },
   { timestamps: true }
 );

@@ -1,11 +1,12 @@
 
 import express from "express";
 import AutomatedOffer from "../models/AutomatedOffer.js";
+import Offer from "../models/Offer.js";
 import { runAutomations } from "../services/automationService.js";
 
 const router = express.Router();
 
-// Get all automated coupons
+// Get automated coupons
 router.get("/", async (req, res) => {
   try {
     await AutomatedOffer.updateMany(
@@ -26,7 +27,7 @@ router.get("/", async (req, res) => {
   }
 });
 
-// Run automation manually
+// Run automation
 router.post("/run", async (req, res) => {
   try {
     await runAutomations();
@@ -40,10 +41,10 @@ router.post("/run", async (req, res) => {
   }
 });
 
-// Redeem coupon
+// Redeem coupon from either collection
 router.post("/redeem", async (req, res) => {
   try {
-    const { code } = req.body;
+    const code = req.body.code?.trim().toUpperCase();
 
     if (!code) {
       return res.status(400).json({
@@ -52,11 +53,10 @@ router.post("/redeem", async (req, res) => {
       });
     }
 
-    const couponCode = code.trim().toUpperCase();
-
-    const coupon = await AutomatedOffer.findOneAndUpdate(
+    // First check automated coupons
+    let coupon = await AutomatedOffer.findOneAndUpdate(
       {
-        code: couponCode,
+        code,
         status: "Active",
         expiry: { $gte: new Date() },
       },
@@ -69,47 +69,79 @@ router.post("/redeem", async (req, res) => {
       { new: true }
     ).populate("customer", "name phone");
 
-    if (!coupon) {
-      const existing = await AutomatedOffer.findOne({
-        code: couponCode,
+    if (coupon) {
+      return res.json({
+        success: true,
+        message: "Coupon redeemed successfully!",
+        coupon,
       });
+    }
 
-      if (!existing) {
-        return res.status(404).json({
-          success: false,
-          message: "Invalid coupon code",
-        });
-      }
+    // Then check normal offers
+    const normalOffer = await Offer.findOneAndUpdate(
+      {
+        code,
+        active: true,
+        expiry: { $gte: new Date() },
+      },
+      {
+        $set: {
+          active: false,
+          redeemedAt: new Date(),
+        },
+      },
+      { new: true }
+    );
 
-      if (existing.status === "Redeemed") {
-        return res.status(400).json({
-          success: false,
-          message: "Coupon has already been redeemed",
-        });
-      }
+    if (normalOffer) {
+      return res.json({
+        success: true,
+        message: "Coupon redeemed successfully!",
+        coupon: {
+          ...normalOffer.toObject(),
+          status: "Redeemed",
+          customer: null,
+        },
+      });
+    }
 
-      if (new Date(existing.expiry) < new Date()) {
+    // Find reason for failure
+    const automated = await AutomatedOffer.findOne({ code });
+    const normal = await Offer.findOne({ code });
+
+    const existing = automated || normal;
+
+    if (!existing) {
+      return res.status(404).json({
+        success: false,
+        message: "Invalid coupon code",
+      });
+    }
+
+    if (automated?.status === "Redeemed" || (normal && !normal.active)) {
+      return res.status(400).json({
+        success: false,
+        message: "Coupon has already been redeemed or deactivated",
+      });
+    }
+
+    if (new Date(existing.expiry) < new Date()) {
+      if (automated) {
         await AutomatedOffer.updateOne(
-          { _id: existing._id },
+          { _id: automated._id },
           { $set: { status: "Expired" } }
         );
-
-        return res.status(400).json({
-          success: false,
-          message: "Coupon has expired",
-        });
       }
 
       return res.status(400).json({
         success: false,
-        message: "Coupon cannot be redeemed",
+        message: "Coupon has expired",
       });
     }
 
-    res.json({
-      success: true,
-      message: "Coupon redeemed successfully!",
-      coupon,
+    return res.status(400).json({
+      success: false,
+      message: "Coupon is not active",
     });
   } catch (error) {
     res.status(500).json({
