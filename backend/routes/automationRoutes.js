@@ -67,7 +67,7 @@ router.post("/redeem", async (req, res) => {
         },
       },
       { new: true }
-    ).populate("customer", "name phone");
+    ).populate("customer", "name phone marketingConsent");
 
     if (coupon) {
       return res.json({

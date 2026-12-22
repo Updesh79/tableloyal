@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import {
   RefreshCw, Play, Cake, Heart, UserRoundX, Gift,
   Ticket, Clock, CheckCircle, AlertCircle, Search,
-  ShieldCheck, X
+  ShieldCheck, X, MessageCircle
 } from "lucide-react";
 
 const API_URL = "https://tableloyal-backend-gawf.onrender.com/api/automations";
@@ -98,6 +98,61 @@ export default function Automation() {
     }
   };
 
+  // Free WhatsApp click-to-chat
+  const openWhatsApp = (offer) => {
+    const customer = offer.customer;
+
+    if (!customer?.marketingConsent) {
+      setError("WhatsApp marketing consent is required for this customer.");
+      return;
+    }
+
+    if (!customer?.phone) {
+      setError("Customer phone number is not available.");
+      return;
+    }
+
+    let phone = String(customer.phone).replace(/\D/g, "");
+
+    // Add India's country code if a 10-digit number is stored
+    if (phone.length === 10) {
+      phone = `91${phone}`;
+    } else if (phone.startsWith("0") && phone.length === 11) {
+      phone = `91${phone.slice(1)}`;
+    }
+
+    if (phone.length < 11 || phone.length > 15) {
+      setError("Customer phone number is invalid.");
+      return;
+    }
+
+    const discount =
+      offer.type === "Fixed Amount"
+        ? `₹${offer.discount}`
+        : `${offer.discount}%`;
+
+    const campaignName = {
+      Birthday: "Birthday",
+      Anniversary: "Anniversary",
+      Inactive: "Special comeback",
+    }[offer.automationType] || "Special";
+
+    const expiry = new Date(offer.expiry).toLocaleDateString("en-IN");
+
+    const whatsappMessage =
+      `Hi ${customer.name || "there"}! 🎉\n\n` +
+      `Food Corner has a ${campaignName} offer for you!\n\n` +
+      `Your coupon code: ${offer.code}\n` +
+      `Discount: ${discount} OFF\n` +
+      `Valid until: ${expiry}\n\n` +
+      `Visit us and enjoy your special reward!\n\n` +
+      `Thank you,\nFood Corner`;
+
+    const url = `https://wa.me/${phone}?text=${encodeURIComponent(whatsappMessage)}`;
+
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   const campaigns = [
     {
       name: "Birthday Campaign",
@@ -147,6 +202,7 @@ export default function Automation() {
     <div className="min-h-screen bg-[#F7F0E5] p-5 pt-20 md:p-8 md:pt-8">
       <div className="mx-auto max-w-7xl">
 
+        {/* Header */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="mb-2 text-xs font-bold tracking-[0.2em] text-[#B85C38]">
@@ -188,6 +244,9 @@ export default function Automation() {
         {error && (
           <div className="mb-5 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
             <AlertCircle size={18} /> {error}
+            <button onClick={() => setError("")} className="ml-auto">
+              <X size={16} />
+            </button>
           </div>
         )}
 
@@ -360,7 +419,7 @@ export default function Automation() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] text-left">
+              <table className="w-full min-w-[950px] text-left">
                 <thead className="bg-[#FFFCF8] text-xs uppercase tracking-wider text-[#A18B7C]">
                   <tr>
                     <th className="px-5 py-4">Customer</th>
@@ -369,14 +428,21 @@ export default function Automation() {
                     <th className="px-5 py-4">Discount</th>
                     <th className="px-5 py-4">Expiry</th>
                     <th className="px-5 py-4">Status</th>
+                    <th className="px-5 py-4">WhatsApp</th>
                   </tr>
                 </thead>
+
                 <tbody className="divide-y divide-[#F0E7DC]">
                   {offers.map((offer) => {
                     const expired =
                       new Date(offer.expiry) < new Date() &&
                       offer.status !== "Redeemed";
+
                     const status = expired ? "Expired" : offer.status;
+                    const canShare =
+                      status === "Active" &&
+                      Boolean(offer.customer?.phone) &&
+                      offer.customer?.marketingConsent === true;
 
                     return (
                       <tr key={offer._id} className="hover:bg-[#FFFCF8]">
@@ -388,26 +454,51 @@ export default function Automation() {
                             {offer.customer?.phone || "—"}
                           </p>
                         </td>
+
                         <td className="px-5 py-4 text-sm text-[#38251B]">
                           {offer.automationType}
                         </td>
+
                         <td className="px-5 py-4">
                           <span className="rounded-lg bg-[#F7E8DF] px-3 py-2 text-xs font-bold text-[#B85C38]">
                             {offer.code}
                           </span>
                         </td>
+
                         <td className="px-5 py-4 text-sm font-semibold text-[#38251B]">
                           {offer.type === "Fixed Amount"
                             ? `₹${offer.discount}`
                             : `${offer.discount}%`}
                         </td>
+
                         <td className="px-5 py-4 text-sm text-[#806D60]">
                           {new Date(offer.expiry).toLocaleDateString("en-IN")}
                         </td>
+
                         <td className="px-5 py-4">
                           <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${getStatusStyle(status)}`}>
                             {status}
                           </span>
+                        </td>
+
+                        <td className="px-5 py-4">
+                          <button
+                            onClick={() => openWhatsApp(offer)}
+                            disabled={!canShare}
+                            title={
+                              !offer.customer?.marketingConsent
+                                ? "Customer marketing consent required"
+                                : !offer.customer?.phone
+                                  ? "Phone number unavailable"
+                                  : status !== "Active"
+                                    ? "Only active coupons can be shared"
+                                    : "Open WhatsApp"
+                            }
+                            className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-[#25D366] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#1DA851] disabled:cursor-not-allowed disabled:bg-gray-200 disabled:text-gray-500"
+                          >
+                            <MessageCircle size={16} />
+                            WhatsApp
+                          </button>
                         </td>
                       </tr>
                     );
@@ -418,6 +509,11 @@ export default function Automation() {
           )}
         </div>
 
+        <p className="mt-4 text-xs text-[#806D60]">
+          WhatsApp messages are opened as drafts. The restaurant owner must
+          manually send them. Only contact customers who have consented to
+          receive marketing messages.
+        </p>
       </div>
     </div>
   );
